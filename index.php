@@ -1,20 +1,100 @@
 <?php
-// Inicia a sessão para guardar os dados do usuário
-session_start();
 
-// Se o usuário escaneou um QR Code (ex: site.com/index.php?mesa=10)
+ini_set('display_errors', 1);
+ini_set('display_startup_errors', 1);
+error_reporting(E_ALL);
+
+// Início correto da sessão
+session_start();
+date_default_timezone_set('America/Sao_Paulo');
+
+// 1. Lógica de Login da Mesa (QR Code)
 if (isset($_GET['mesa'])) {
     $_SESSION['mesa_ativa'] = $_GET['mesa'];
-    // Redireciona para limpar a URL (remove o ?mesa=10)
+    header("Location: index.php");
+    exit;
+}
+date_default_timezone_set('America/Sao_Paulo');
+
+// 1. Lógica de Login da Mesa (QR Code)
+if (isset($_GET['mesa'])) {
+    $_SESSION['mesa_ativa'] = $_GET['mesa'];
     header("Location: index.php");
     exit;
 }
 
-// Verifica se já existe uma mesa na sessão
-$mesa_atual = isset($_SESSION['mesa_ativa']) ? $_SESSION['mesa_ativa'] : null;
+// 2. Lógica de Adicionar ao Carrinho
+if ($_SERVER['REQUEST_METHOD'] == 'POST' && isset($_POST['add_carrinho'])) {
+    if (!isset($_SESSION['carrinho'])) {
+        $_SESSION['carrinho'] = [];
+    }
+    
+    $item = [
+        'nome' => $_POST['produto_nome'],
+        'preco' => $_POST['produto_preco'],
+        'hora' => date('H:i')
+    ];
+    
+    $_SESSION['carrinho'][] = $item;
+    
+    // Feedback visual simples (opcional: redirecionar para evitar reenvio)
+    header("Location: index.php?msg=adicionado");
+    exit;
+}
 
-date_default_timezone_set('America/Sao_Paulo');
+// 3. Verifica dados atuais
+$mesa_atual = isset($_SESSION['mesa_ativa']) ? $_SESSION['mesa_ativa'] : null;
+$carrinho = isset($_SESSION['carrinho']) ? $_SESSION['carrinho'] : [];
+$total_itens = count($carrinho);
 ?>
+<?php
+if (isset($_GET['limpar']) && $_GET['limpar'] == 'true') {
+    unset($_SESSION['carrinho']); // Apaga apenas o carrinho
+    // Mantém a mesa ativa!
+    header("Location: index.php?msg=pedido_enviado");
+    exit;
+}
+ ?>   
+
+<?php if ($total_itens > 0): ?>
+    <div class="cart-float" onclick="abrirCarrinho()">
+        <i class="fa-solid fa-receipt"></i>
+        <span class="cart-count"><?php echo $total_itens; ?></span>
+    </div>
+    <?php endif; ?>
+
+    <style>
+        .cart-float {
+            position: fixed;
+            bottom: 20px; right: 20px;
+            background: #2ecc71;
+            color: white;
+            width: 60px; height: 60px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center; align-items: center;
+            font-size: 1.5rem;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3);
+            cursor: pointer;
+            z-index: 9999;
+            animation: bounceIn 0.5s;
+        }
+        .cart-count {
+            position: absolute;
+            top: -5px; right: -5px;
+            background: red;
+            font-size: 0.8rem;
+            width: 24px; height: 24px;
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-weight: bold;
+        }
+        @keyframes bounceIn {
+            from { transform: scale(0); }
+            to { transform: scale(1); }
+        }
+    </style>
+
 
 <?php
 
@@ -40,26 +120,30 @@ $cardapio_semanal = [
     1 => [
         [
             'name' => 'Cardapio',
-            'description' => 'Arroz, tutu de feijão, bisteca suína, ovo frito e couve.',
-            'price' => '28,00',
+            'description' => 'Arroz, feijão, bisteca suína, bife a milanesa...',
+            'detalhes' =>'Marmitex P,M ou G: 1 guarnição e 1 acompanhamento, 1 e 2, 2 e 3.',
+            'price' => '19,00',
             'image' => 'images/Segunda/Cardapio.jpeg' 
         ],
         [
             'name' => 'Promoção: Chopp em Dobro',
-            'description' => 'Pediu um, ganhou outro. Válido até as 20h.',
+            'description' => 'Pediu um, ganhou outro.',
+            'detalhes' => 'Chopp pilsen em dobro, horario valido das 16:30 as 19h.',
             'price' => '12,00',
             'image' => 'images/Segunda/Especial1.jpeg'
         ],
         [
-            'name' => 'Promoção: Chopp em Dobro',
-            'description' => 'Pediu um, ganhou outro. Válido até as 20h.',
+            'name' => 'Combo do dia',
+            'description' => 'Combo bolinho de costela e Chopp pilsen.',
+            'detalhes' => 'Combo do dia, nosso bolinho de costela com molho da casa e uma caneca de chopp pilsen por apenas R$51,99.',
             'price' => '12,00',
             'image' => 'images/Segunda/Especial2.jpeg'
         ],
         [
-            'name' => 'Promoção: Chopp em Dobro',
-            'description' => 'Pediu um, ganhou outro. Válido até as 20h.',
-            'price' => '12,00',
+            'name' => 'Combo casal',
+            'description' => 'O pedido para aproveitar com seu par',
+            'detalhes' => 'Nossa porção de iscas de peixe e um combo de duas canecas de chopp pilsen.',
+            'price' => '55,99',
             'image' => 'images/Segunda/Especial3.jpeg'
         ],
     ],
@@ -199,14 +283,17 @@ if (isset($cardapio_semanal[$dia_hoje])) {
 $menu_items = [
     [
         'name' => 'Batata Mr. Costa',
-        'description' => 'Porção generosa de batatas fritas...',
+        'description' => 'Porção generosa de batatas fritas com cheddar e bacon.',
+        'detalhes' => 'Porção de 500g de batatas fritas com cheddar da casa e uma generosa mistura de bacon.',
+        
         'category' => 'porcoes',
         'price' => '35,00',
         'image' => 'images/Fritas.jpg'
     ],
     [
         'name' => 'Lanche de Costela',
-        'description' => 'Pão francês especial...',
+        'description' => 'Nosso lanche de costela no pão frances',
+        'detalhes' => 'Pão frances crocante do dia, 200g de costela suculenta, temperos especiais e salada para manter saudavel',
         'category' => 'lanches',
         'price' => '42,00',
         'image' => 'images/Lanche.jpg'
@@ -214,7 +301,8 @@ $menu_items = [
 
     [
         'name' => 'IPA Mr. Costa',
-        'description' => 'Cerveja lupulada com notas cítricas de maracujá.',
+        'description' => 'Cerveja Clássica IPA',
+        'detalhes' => 'Cerveja lupulada com toque citricos de maracuja e parte da amargura de um chopp.',
         'category' => 'bebidas',
         'price' => '18,00',
         'image' => 'images/IPA.jpg', 
@@ -229,6 +317,7 @@ $menu_items = [
     [
         'name' => 'Black Stout',
         'description' => 'Cerveja escura com notas de café e chocolate.',
+        'detalhes' =>'',
         'category' => 'bebidas',
         'price' => '22,00',
         'image' => 'images/Black.webp',
@@ -304,14 +393,13 @@ $menu_items = [
         class="item-image"
         style="cursor: pointer;"
         onclick="abrirModal(
-            '<?php echo $item['image']; ?>', 
-            '<?php echo addslashes($item['name']); ?>', 
-            '<?php echo addslashes($item['description']); ?>', 
-            '<?php echo $item['price']; ?>',
-            
-            '<?php echo $item['ibu'] ?? ''; ?>',
-            '<?php echo $item['abv'] ?? ''; ?>'
-        )"
+        '<?php echo $item['image']; ?>', 
+        '<?php echo addslashes($item['name']); ?>', 
+        '<?php echo addslashes($item['detalhes'] ?? $item['description']); ?>', 
+        '<?php echo $item['price']; ?>',
+        '<?php echo $item['ibu'] ?? ''; ?>',
+        '<?php echo $item['abv'] ?? ''; ?>'
+    )"
     >
     
     <div class="item-content">
@@ -387,24 +475,24 @@ $menu_items = [
                     class="item-image"
                     style="cursor: pointer;"
                     onclick="abrirModal(
-                        '<?php echo $item['image']; ?>', 
-                        '<?php echo addslashes($item['name']); ?>', 
-                        '<?php echo addslashes($item['description']); ?>', 
-                        '<?php echo $item['price']; ?>',
-                        '<?php echo $item['ibu'] ?? ''; ?>',
-                        '<?php echo $item['abv'] ?? ''; ?>'
+                    '<?php echo $item['image']; ?>', 
+                    '<?php echo addslashes($item['name']); ?>', 
+                    '<?php echo addslashes($item['detalhes'] ?? $item['description']); ?>', 
+                    '<?php echo $item['price']; ?>',
+                    '<?php echo $item['ibu'] ?? ''; ?>',
+                    '<?php echo $item['abv'] ?? ''; ?>'
                     )"
                 >
                 
                 <div class="item-content">
                     <h3 onclick="abrirModal(
-                        '<?php echo $item['image']; ?>', 
-                        '<?php echo addslashes($item['name']); ?>', 
-                        '<?php echo addslashes($item['description']); ?>', 
-                        '<?php echo $item['price']; ?>',
-                        '<?php echo $item['ibu'] ?? ''; ?>',
-                        '<?php echo $item['abv'] ?? ''; ?>'
-                    )" style="cursor: pointer;">
+                    '<?php echo $item['image']; ?>', 
+                    '<?php echo addslashes($item['name']); ?>', 
+                    '<?php echo addslashes($item['detalhes'] ?? $item['description']); ?>', 
+                    '<?php echo $item['price']; ?>',
+                    '<?php echo $item['ibu'] ?? ''; ?>',
+                    '<?php echo $item['abv'] ?? ''; ?>'
+                )" style="cursor: pointer;">
                         
                         <?php if (isset($item['status'])): ?>
                             <span class="status-dot status-<?php echo $item['status']; ?>" title="Status do Barril"></span>
@@ -447,7 +535,7 @@ $menu_items = [
             <ul class="contact-list">
                 <li>
                     <i class="fa-solid fa-location-dot"></i>
-                    <span>Rua Exemplo, 123 - Centro<br>Piracicaba - SP</span>
+                    <span>Av. Manoel Conceição, 814 - Vila Rezende<br>Piracicaba - SP</span>
                 </li>
                 <li>
                     <i class="fa-brands fa-whatsapp"></i>
@@ -473,15 +561,6 @@ $menu_items = [
 
     <script src="script.js"></script>
 
-    
-
-<div id="modalBadges" class="tech-badges" style="display:none; margin-bottom:15px;">
-    <span id="modalIBU" class="badge badge-ibu"></span>
-    <span id="modalABV" class="badge badge-abv"></span>
-</div>
-
-<p id="modalDesc"></p>
-
 <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
 
 <div id="modalScannerOverlay" class="scanner-overlay" style="display: none;">
@@ -494,29 +573,168 @@ $menu_items = [
 
 <script>
     function abrirScanner(e) {
-        e.preventDefault(); // Evita recarregar a página
+        e.preventDefault(); 
         document.getElementById('modalScannerOverlay').style.display = 'flex';
 
         const html5QrCode = new Html5Qrcode("reader");
         
         const config = { fps: 10, qrbox: { width: 250, height: 250 } };
         
-        // Inicia a câmera traseira
+        
         html5QrCode.start({ facingMode: "environment" }, config, onScanSuccess);
     }
 
     function onScanSuccess(decodedText, decodedResult) {
-        // Supondo que o QR Code seja apenas o número "05" ou texto "05"
-        // Redirecionamos para o PHP salvar na sessão
+        
         window.location.href = "index.php?mesa=" + decodedText;
     }
 
     function fecharScanner() {
         document.getElementById('modalScannerOverlay').style.display = 'none';
-        // Recarregar para parar a câmera corretamente é uma boa prática simples
+       
         location.reload(); 
     }
 </script>
 
+<div id="modalProduto" class="modal-overlay" style="display: none;" onclick="fecharModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <span class="close-btn" onclick="fecharModal(event)">&times;</span>
+        
+        <div class="modal-body">
+            <div class="modal-img-wrapper">
+                <img id="modalImg" src="" alt="Produto">
+            </div>
+
+            <div class="modal-info">
+                <h2 id="modalNome">Nome do Produto</h2>
+                
+                <div id="modalBadges" class="tech-badges" style="display:none;">
+                    <span id="modalIBU" class="badge badge-ibu"></span>
+                    <span id="modalABV" class="badge badge-abv"></span>
+                </div>
+
+                <p id="modalDesc">Descrição detalhada do produto...</p>
+                
+                <div class="modal-footer-action">
+                    <span class="price-big" id="modalPreco">R$ 00,00</span>
+                    
+                    <form method="POST" action="index.php">
+                        <input type="hidden" name="produto_nome" id="inputNome">
+                        <input type="hidden" name="produto_preco" id="inputPreco">
+                        <button type="submit" name="add_carrinho" class="btn-add-cart">
+                            <i class="fa-solid fa-plus"></i> Pedir
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    
+    function fecharModal(e) {
+        if (e) e.preventDefault();
+        document.getElementById('modalProduto').style.display = 'none';
+    }
+
+    
+    const originalAbrirModal = abrirModal; 
+    abrirModal = function(imagem, nome, descricao, preco, ibu, abv) {
+        
+        originalAbrirModal(imagem, nome, descricao, preco, ibu, abv);
+        
+        
+        document.getElementById('inputNome').value = nome;
+        document.getElementById('inputPreco').value = preco;
+    }
+</script>
+
+<div id="modalCarrinho" class="modal-overlay" style="display: none;" onclick="fecharCarrinho(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <span class="close-btn" onclick="fecharCarrinho(event)">&times;</span>
+        
+        <div class="modal-header">
+            <h2><i class="fa-solid fa-receipt"></i> Sua Comanda (Mesa <?php echo $mesa_atual ?? '?'; ?>)</h2>
+        </div>
+
+        <div class="cart-items-list">
+            <?php 
+            $total_conta = 0;
+            if (empty($carrinho)): ?>
+                <p style="text-align:center; padding:20px;">Nenhum item adicionado ainda.</p>
+            <?php else: ?>
+                <ul>
+                    <?php foreach($carrinho as $index => $item): 
+                        // Limpeza do preço para somar (troca vírgula por ponto)
+                        $preco_clean = floatval(str_replace(',', '.', str_replace('R$ ', '', $item['preco'])));
+                        $total_conta += $preco_clean;
+                    ?>
+                        <li class="cart-item">
+                            <div class="cart-info">
+                                <strong><?php echo $item['nome']; ?></strong>
+                                <span>R$ <?php echo $item['preco']; ?></span>
+                            </div>
+                            <form method="POST" style="display:inline;">
+                                <input type="hidden" name="remove_index" value="<?php echo $index; ?>">
+                                <button type="submit" class="btn-remove"><i class="fa-solid fa-trash"></i></button>
+                            </form>
+                        </li>
+                    <?php endforeach; ?>
+                </ul>
+            <?php endif; ?>
+        </div>
+
+        <div class="cart-footer">
+            <div class="total-row">
+                <span>Total:</span>
+                <span class="total-price">R$ <?php echo number_format($total_conta, 2, ',', '.'); ?></span>
+            </div>
+            
+            <?php if (!empty($carrinho)): ?>
+                <button onclick="enviarPedidoWhatsApp()" class="btn-finish">
+                    <i class="fa-brands fa-whatsapp"></i> Enviar Pedido
+                </button>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
+<script>
+    function abrirCarrinho() {
+        document.getElementById('modalCarrinho').style.display = 'flex';
+    }
+
+    function fecharCarrinho(e) {
+        if (e) e.preventDefault();
+        document.getElementById('modalCarrinho').style.display = 'none';
+    }
+
+    function enviarPedidoWhatsApp() {
+        const telefone = "5519999999999"; // Seu número
+        let mesa = "<?php echo $mesa_atual ?? 'Balcão'; ?>";
+        
+        // ... (lógica de montar o texto igual antes) ...
+        let texto = `*NOVO PEDIDO - MESA ${mesa}* \n\n`;
+        const itens = document.querySelectorAll('.cart-item');
+        itens.forEach(item => {
+            const nome = item.querySelector('strong').innerText;
+            const preco = item.querySelector('span').innerText;
+            texto += `- ${nome} (${preco})\n`;
+        });
+        const total = document.querySelector('.total-price').innerText;
+        texto += `\n*Total: ${total}*`;
+
+        const link = `https://wa.me/${telefone}?text=${encodeURIComponent(texto)}`;
+        
+        // 1. Abre o WhatsApp em nova aba
+        window.open(link, '_blank');
+        
+        // 2. O Pulo do Gato: Espera 1 segundo e limpa o carrinho no site
+        setTimeout(function() {
+            window.location.href = 'index.php?limpar=true';
+        }, 1000); 
+    }
+</script>
 </body>
 </html>
